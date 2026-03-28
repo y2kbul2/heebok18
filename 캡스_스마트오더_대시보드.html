@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>캡스 스마트오더 현황 대시보드</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════
+   CSS Variables & Base — ADT Caps 스타일
+   ═══════════════════════════════════════════ */
+:root {
+  --bg: #f0f2f5;
+  --card: #ffffff;
+  --border: #d9dde3;
+  --text: #1b1e28;
+  --text-sub: #6b7280;
+  --caps-navy: #0b1d3a;
+  --caps-blue: #1a56db;
+  --caps-blue-light: #dbeafe;
+  --caps-green: #059669;
+  --caps-green-light: #d1fae5;
+  --caps-red: #dc2626;
+  --caps-red-light: #fee2e2;
+  --caps-orange: #d97706;
+  --caps-orange-light: #fef3c7;
+  --caps-purple: #7c3aed;
+  --caps-purple-light: #ede9fe;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-md: 0 4px 14px rgba(0,0,0,.08);
+  --font: 'Pretendard', -apple-system, 'Malgun Gothic', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.55; }
+
+/* ═══ Header ═══ */
+.app-header {
+  background: linear-gradient(135deg, var(--caps-navy) 0%, #162d56 100%);
+  color: #fff; padding: 14px 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+.app-header .logo { display: flex; align-items: center; gap: 12px; }
+.app-header .logo-badge {
+  background: rgba(255,255,255,.15); border-radius: 6px;
+  padding: 4px 10px; font-size: 11px; font-weight: 700;
+  letter-spacing: .5px; border: 1px solid rgba(255,255,255,.2);
+}
+.app-header h1 { font-size: 17px; font-weight: 700; letter-spacing: -.3px; }
+.app-header .meta { font-size: 11px; opacity: .7; }
+
+.main-container { max-width: 1440px; margin: 0 auto; padding: 16px 20px; }
+
+/* ═══ Dropzone ═══ */
+.dropzone-wrap { display: flex; justify-content: center; align-items: center; min-height: 55vh; }
+.dropzone {
+  border: 2px dashed var(--border); border-radius: 16px;
+  padding: 50px 40px; text-align: center; background: var(--card);
+  cursor: pointer; transition: all .2s; max-width: 500px; width: 100%;
+  box-shadow: var(--shadow);
+}
+.dropzone.dragover { border-color: var(--caps-blue); background: var(--caps-blue-light); transform: scale(1.01); }
+.dropzone .icon { font-size: 42px; margin-bottom: 12px; }
+.dropzone h2 { font-size: 16px; margin-bottom: 6px; font-weight: 700; }
+.dropzone p { color: var(--text-sub); font-size: 12px; }
+.dropzone input[type=file] { display: none; }
+.btn-primary {
+  display: inline-block; margin-top: 14px; padding: 9px 28px;
+  background: var(--caps-blue); color: #fff; border: none;
+  border-radius: var(--radius); cursor: pointer; font-size: 13px;
+  font-weight: 600; font-family: var(--font); transition: background .15s;
+}
+.btn-primary:hover { background: #1447b8; }
+.err-msg { color: var(--caps-red); margin-top: 10px; font-size: 12px; font-weight: 500; }
+
+/* ═══ Contract Lookup Bar ═══ */
+.lookup-bar {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px;
+  margin-bottom: 12px; box-shadow: var(--shadow);
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.lookup-bar label { font-size: 12px; font-weight: 700; color: var(--caps-navy); white-space: nowrap; }
+.lookup-bar input[type=text] {
+  padding: 7px 12px; border: 2px solid var(--border); border-radius: 6px;
+  font-size: 13px; width: 200px; font-family: var(--font);
+  transition: border-color .15s;
+}
+.lookup-bar input[type=text]:focus { outline: none; border-color: var(--caps-blue); }
+.lookup-bar .btn-search {
+  padding: 7px 20px; background: var(--caps-navy); color: #fff;
+  border: none; border-radius: 6px; cursor: pointer;
+  font-size: 12px; font-weight: 600; font-family: var(--font);
+}
+.lookup-bar .btn-search:hover { background: #0d2448; }
+.lookup-bar .btn-clear {
+  padding: 7px 14px; background: #f3f4f6; color: var(--text-sub);
+  border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+  font-size: 12px; font-family: var(--font);
+}
+
+/* ═══ Lookup Result Card ═══ */
+.lookup-result {
+  display: none; background: var(--card); border: 2px solid var(--caps-blue);
+  border-radius: var(--radius); padding: 20px; margin-bottom: 14px;
+  box-shadow: var(--shadow-md); animation: fadeIn .25s ease;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.lookup-result.show { display: block; }
+.lookup-result .lr-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+}
+.lookup-result .lr-title { font-size: 16px; font-weight: 700; color: var(--caps-navy); }
+.lookup-result .lr-badge {
+  padding: 3px 12px; border-radius: 12px; font-size: 11px; font-weight: 700;
+}
+.badge-경비 { background: var(--caps-green-light); color: var(--caps-green); }
+.badge-예정 { background: var(--caps-blue-light); color: var(--caps-blue); }
+.badge-해약 { background: var(--caps-red-light); color: var(--caps-red); }
+.badge-default { background: #f3f4f6; color: var(--text-sub); }
+
+.lr-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.lr-item { display: flex; gap: 8px; padding: 6px 0; }
+.lr-item .lr-label { font-size: 11px; color: var(--text-sub); font-weight: 600; min-width: 90px; flex-shrink: 0; }
+.lr-item .lr-value { font-size: 13px; font-weight: 500; word-break: break-all; }
+.lr-not-found { color: var(--caps-red); font-weight: 500; padding: 12px 0; text-align: center; }
+
+/* ═══ Filter Panel ═══ */
+.filter-panel {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 18px;
+  margin-bottom: 12px; box-shadow: var(--shadow);
+}
+.filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.filter-group { display: flex; flex-direction: column; gap: 3px; }
+.filter-group > label { font-size: 10px; font-weight: 700; color: var(--text-sub); text-transform: uppercase; letter-spacing: .3px; }
+.filter-group input[type=date] {
+  padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px;
+  font-size: 12px; font-family: var(--font);
+}
+
+/* Multi-select dropdown */
+.ms-wrap { position: relative; min-width: 120px; }
+.ms-btn {
+  padding: 5px 26px 5px 8px; border: 1px solid var(--border);
+  border-radius: 4px; background: #fff; font-size: 12px; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  width: 100%; text-align: left; position: relative; font-family: var(--font);
+}
+.ms-btn::after { content:'▾'; position:absolute; right:8px; top:50%; transform:translateY(-50%); font-size:9px; color:var(--text-sub); }
+.ms-dropdown {
+  display:none; position:absolute; top:100%; left:0; background:#fff;
+  border:1px solid var(--border); border-radius:6px; box-shadow:var(--shadow-md);
+  z-index:200; min-width:180px; max-height:260px; overflow-y:auto; padding:4px 0;
+}
+.ms-dropdown.open { display:block; }
+.ms-dropdown .ms-actions { display:flex; gap:4px; padding:5px 8px 6px; border-bottom:1px solid var(--border); }
+.ms-dropdown .ms-actions button {
+  font-size:11px; background:none; border:1px solid var(--border);
+  border-radius:3px; padding:2px 8px; cursor:pointer; font-family:var(--font);
+}
+.ms-dropdown .ms-actions button:hover { background:var(--caps-blue-light); }
+.ms-dropdown label {
+  display:flex; align-items:center; gap:6px; padding:4px 10px;
+  font-size:12px; cursor:pointer; white-space:nowrap;
+}
+.ms-dropdown label:hover { background:#f4f5f7; }
+
+.filter-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
+.filter-chip {
+  display:inline-flex; align-items:center; gap:3px;
+  background:var(--caps-blue-light); color:var(--caps-blue);
+  border-radius:12px; padding:2px 10px; font-size:11px; font-weight:500;
+}
+.filter-summary { font-size:11px; color:var(--text-sub); margin-top:6px; }
+
+/* ═══ Tabs ═══ */
+.tab-bar {
+  display:flex; gap:0; border-bottom:2px solid var(--border);
+  margin-bottom:16px; overflow-x:auto; background:var(--card);
+  border-radius:var(--radius) var(--radius) 0 0;
+}
+.tab-btn {
+  padding:11px 22px; border:none; background:none; font-size:13px;
+  font-weight:600; color:var(--text-sub); cursor:pointer;
+  border-bottom:2px solid transparent; margin-bottom:-2px;
+  white-space:nowrap; font-family:var(--font); transition:all .15s;
+}
+.tab-btn:hover { color:var(--text); background:#f9fafb; }
+.tab-btn.active { color:var(--caps-blue); border-bottom-color:var(--caps-blue); background:#fff; }
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+
+/* ═══ KPI Cards ═══ */
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(175px,1fr)); gap:12px; margin-bottom:18px; }
+.kpi-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:var(--radius); padding:16px 18px; box-shadow:var(--shadow);
+  border-top:3px solid var(--border); transition: transform .1s;
+}
+.kpi-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.kpi-card.blue  { border-top-color:var(--caps-blue); }
+.kpi-card.green { border-top-color:var(--caps-green); }
+.kpi-card.orange{ border-top-color:var(--caps-orange); }
+.kpi-card.red   { border-top-color:var(--caps-red); }
+.kpi-card.purple{ border-top-color:var(--caps-purple); }
+.kpi-card .kpi-label { font-size:11px; color:var(--text-sub); font-weight:600; margin-bottom:6px; }
+.kpi-card .kpi-value { font-size:26px; font-weight:800; letter-spacing:-.5px; }
+.kpi-card.blue .kpi-value   { color:var(--caps-blue); }
+.kpi-card.green .kpi-value  { color:var(--caps-green); }
+.kpi-card.orange .kpi-value { color:var(--caps-orange); }
+.kpi-card.red .kpi-value    { color:var(--caps-red); }
+.kpi-card.purple .kpi-value { color:var(--caps-purple); }
+.kpi-card .kpi-sub { font-size:11px; color:var(--text-sub); margin-top:2px; }
+
+/* ═══ Chart & Section ═══ */
+.section { margin-bottom:20px; }
+.section-title {
+  font-size:14px; font-weight:700; margin-bottom:10px;
+  padding-bottom:6px; border-bottom:2px solid var(--caps-navy);
+  color:var(--caps-navy);
+}
+.chart-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px; }
+.chart-box {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:var(--radius); padding:16px; box-shadow:var(--shadow);
+}
+.chart-box h3 { font-size:13px; font-weight:700; margin-bottom:10px; color:var(--caps-navy); }
+.chart-box canvas { width:100%!important; max-height:320px; }
+.chart-full { grid-column:1/-1; }
+
+/* ═══ Table ═══ */
+.tbl-wrap {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow);
+}
+.tbl-toolbar {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:10px 14px; border-bottom:1px solid var(--border);
+  flex-wrap:wrap; gap:8px;
+}
+.tbl-toolbar input[type=text] {
+  padding:6px 10px; border:1px solid var(--border); border-radius:4px;
+  font-size:12px; width:240px; font-family:var(--font);
+}
+.tbl-toolbar select {
+  padding:5px 8px; border:1px solid var(--border); border-radius:4px;
+  font-size:12px; font-family:var(--font);
+}
+.tbl-info { font-size:11px; color:var(--text-sub); }
+
+table.data-tbl { width:100%; border-collapse:collapse; font-size:12px; }
+table.data-tbl th {
+  background:#f8f9fb; padding:8px 10px; text-align:left;
+  font-weight:600; border-bottom:2px solid var(--border);
+  white-space:nowrap; cursor:pointer; user-select:none;
+  color:var(--caps-navy); font-size:11px;
+}
+table.data-tbl th .sort-icon { font-size:9px; margin-left:3px; color:var(--text-sub); }
+table.data-tbl td { padding:7px 10px; border-bottom:1px solid #f0f0f0; white-space:nowrap; }
+table.data-tbl tr:hover td { background:#f8fafc; }
+
+/* Status badges in table */
+.status-tag {
+  display:inline-block; padding:2px 8px; border-radius:10px;
+  font-size:11px; font-weight:600;
+}
+.status-tag.경비 { background:var(--caps-green-light); color:var(--caps-green); }
+.status-tag.예정 { background:var(--caps-blue-light); color:var(--caps-blue); }
+.status-tag.해약 { background:var(--caps-red-light); color:var(--caps-red); }
+.stage-tag {
+  display:inline-block; padding:2px 8px; border-radius:10px;
+  font-size:11px; font-weight:600;
+}
+.stage-tag.메뉴요청 { background:#fef3c7; color:#92400e; }
+.stage-tag.설치준비완료 { background:#dbeafe; color:#1e40af; }
+.stage-tag.설계검수완료 { background:#d1fae5; color:#065f46; }
+.stage-tag.대기중 { background:#f3f4f6; color:#6b7280; }
+
+table.summary-tbl { width:100%; border-collapse:collapse; font-size:12px; }
+table.summary-tbl th, table.summary-tbl td { padding:8px 12px; border:1px solid var(--border); text-align:right; }
+table.summary-tbl th { background:#f8f9fb; text-align:center; font-weight:700; color:var(--caps-navy); font-size:11px; }
+table.summary-tbl td:first-child { text-align:left; font-weight:600; }
+
+.tbl-footer {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:10px 14px; border-top:1px solid var(--border); flex-wrap:wrap; gap:8px;
+}
+.pager { display:flex; gap:3px; }
+.pager button {
+  padding:4px 10px; border:1px solid var(--border); border-radius:4px;
+  background:#fff; cursor:pointer; font-size:12px; font-family:var(--font);
+}
+.pager button:disabled { opacity:.35; cursor:default; }
+.pager button.active { background:var(--caps-blue); color:#fff; border-color:var(--caps-blue); }
+
+/* ═══ Download Buttons ═══ */
+.dl-bar {
+  display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px; flex-wrap:wrap;
+}
+.btn-dl {
+  display:inline-flex; align-items:center; gap:5px;
+  padding:7px 16px; border-radius:6px; font-size:12px; font-weight:600;
+  border:1px solid var(--border); background:#fff; color:var(--caps-navy);
+  cursor:pointer; font-family:var(--font); transition:all .15s;
+  box-shadow:var(--shadow);
+}
+.btn-dl:hover { background:var(--caps-blue-light); border-color:var(--caps-blue); color:var(--caps-blue); }
+.btn-dl.primary { background:var(--caps-blue); color:#fff; border-color:var(--caps-blue); }
+.btn-dl.primary:hover { background:#1447b8; }
+.btn-dl.green { background:var(--caps-green); color:#fff; border-color:var(--caps-green); }
+.btn-dl.green:hover { background:#047857; }
+.btn-dl svg { width:14px; height:14px; flex-shrink:0; }
+.btn-dl:active { transform:scale(.97); }
+
+/* Toast notification */
+.toast {
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px);
+  background:var(--caps-navy); color:#fff; padding:10px 24px;
+  border-radius:8px; font-size:13px; font-weight:500;
+  box-shadow:0 6px 20px rgba(0,0,0,.2); z-index:1000;
+  opacity:0; transition:all .3s ease; pointer-events:none;
+}
+.toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* Loading */
+.loading-overlay {
+  display:none; position:fixed; inset:0; background:rgba(255,255,255,.88);
+  z-index:999; justify-content:center; align-items:center;
+  flex-direction:column; gap:12px;
+}
+.loading-overlay.show { display:flex; }
+.spinner {
+  width:36px; height:36px; border:3px solid var(--border);
+  border-top-color:var(--caps-blue); border-radius:50%;
+  animation:spin .7s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* ═══ Print ═══ */
+@media print {
+  body { background:#fff; font-size:10px; }
+  .app-header { position:static; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  .dropzone-wrap,.filter-panel,.tab-bar,.tbl-toolbar,.pager,.tbl-footer,.lookup-bar,.lookup-result,.dl-bar,.toast { display:none!important; }
+  .tab-content { display:block!important; page-break-inside:avoid; }
+  .chart-box,.kpi-card { break-inside:avoid; page-break-inside:avoid; box-shadow:none; border:1px solid #ccc; }
+  .main-container { max-width:100%; padding:0 8px; }
+  @page { size:A4 portrait; margin:12mm; }
+}
+@media (max-width:768px) {
+  .chart-row { grid-template-columns:1fr; }
+  .kpi-grid { grid-template-columns:repeat(2,1fr); }
+  .filter-row { flex-direction:column; }
+  .lr-grid { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo">
+    <span class="logo-badge">ADT CAPS</span>
+    <div>
+      <h1>스마트오더 현황 대시보드</h1>
+      <div class="meta" id="headerMeta">엑셀 파일을 업로드하여 시작하세요</div>
+    </div>
+  </div>
+  <div class="meta" id="headerDate"></div>
+</header>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div style="font-size:13px;color:var(--text-sub)">데이터를 처리하고 있습니다...</div>
+</div>
+
+<div class="main-container">
+
+  <!-- Dropzone -->
+  <div class="dropzone-wrap" id="dropzoneWrap">
+    <div class="dropzone" id="dropzone">
+      <div class="icon">📋</div>
+      <h2>엑셀 파일 업로드</h2>
+      <p>.xlsx / .xlsm / .xls 파일을 드래그앤드롭 하거나 버튼을 클릭하세요</p>
+      <button class="btn-primary" id="btnUpload">파일 선택</button>
+      <input type="file" id="fileInput" accept=".xlsx,.xlsm,.xls,.csv">
+      <div class="err-msg" id="errMsg"></div>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dashboardWrap" style="display:none;">
+
+    <!-- ═══ 계약 조회 바 ═══ -->
+    <div class="lookup-bar">
+      <label>🔍 계약번호 조회</label>
+      <input type="text" id="lookupInput" placeholder="계약번호를 입력하세요">
+      <button class="btn-search" id="btnLookup">조회</button>
+      <button class="btn-clear" id="btnLookupClear">초기화</button>
+      <div id="lookupDlGroup" style="display:none;margin-left:auto;gap:6px;align-items:center;">
+        <button class="btn-dl" onclick="downloadLookup()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+          조회 원본 다운로드
+        </button>
+        <button class="btn-dl primary" onclick="downloadContractDashboard()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 2v4m8-4v4M4 10h16"/></svg>
+          📊 계약 현황 대시보드 다운로드
+        </button>
+      </div>
+    </div>
+
+    <!-- 조회 결과 카드 -->
+    <div class="lookup-result" id="lookupResult"></div>
+
+    <!-- Filter Panel -->
+    <div class="filter-panel">
+      <div class="filter-row" id="filterRow">
+        <div class="filter-group">
+          <label>계약서작성일 시작</label>
+          <input type="date" id="dateFrom">
+        </div>
+        <div class="filter-group">
+          <label>계약서작성일 종료</label>
+          <input type="date" id="dateTo">
+        </div>
+      </div>
+      <div class="filter-chips" id="filterChips" style="display:none;"></div>
+      <div class="filter-summary" id="filterSummary"></div>
+    </div>
+
+    <!-- ═══ 다운로드 바 ═══ -->
+    <div class="dl-bar" id="dlBar">
+      <button class="btn-dl green" onclick="downloadAll()" title="전체 데이터를 시트별로 엑셀 다운로드">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        전체 엑셀 다운로드
+      </button>
+      <button class="btn-dl primary" onclick="downloadFiltered()" title="현재 필터 적용된 데이터만 다운로드">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        필터 데이터 다운로드
+      </button>
+      <button class="btn-dl" onclick="downloadSummary()" title="집계/요약 결과를 엑셀 다운로드">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        요약 리포트 다운로드
+      </button>
+      <button class="btn-dl" onclick="downloadDashboardHTML()" title="이 대시보드 HTML 파일 자체를 다운로드" style="margin-left:auto;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 2v4m8-4v4M4 10h16"/></svg>
+        대시보드 파일 저장
+      </button>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-bar" id="tabBar">
+      <button class="tab-btn active" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="progress">진행현황</button>
+      <button class="tab-btn" data-tab="dept">부서별현황</button>
+      <button class="tab-btn" data-tab="service">서비스분석</button>
+      <button class="tab-btn" data-tab="contract">계약현황</button>
+      <button class="tab-btn" data-tab="detail">거래상세</button>
+    </div>
+
+    <!-- ══════ Tab: Overview ══════ -->
+    <div class="tab-content active" id="tab-overview">
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="chart-row">
+        <div class="chart-box"><h3>진행단계별 현황</h3><canvas id="chartStagePie"></canvas></div>
+        <div class="chart-box"><h3>현상태별 분포</h3><canvas id="chartStatusPie"></canvas></div>
+      </div>
+      <div class="chart-row">
+        <div class="chart-box"><h3>제공서비스별 현황</h3><canvas id="chartServicePie"></canvas></div>
+        <div class="chart-box"><h3>관리부서별 건수 (TOP 10)</h3><canvas id="chartDeptBar"></canvas></div>
+      </div>
+    </div>
+
+    <!-- ══════ Tab: 진행현황 ══════ -->
+    <div class="tab-content" id="tab-progress">
+      <div class="chart-row">
+        <div class="chart-box"><h3>진행단계별 건수</h3><canvas id="chartStageBar"></canvas></div>
+        <div class="chart-box"><h3>현상태별 건수</h3><canvas id="chartStatusBar"></canvas></div>
+      </div>
+      <div class="section">
+        <div class="section-title">진행단계별 상세</div>
+        <div class="tbl-wrap"><table class="summary-tbl" id="stageDetailTable"></table></div>
+      </div>
+      <div class="section" style="margin-top:16px;">
+        <div class="section-title">관리부서 × 진행단계 크로스탭</div>
+        <div class="tbl-wrap" style="overflow-x:auto;"><table class="summary-tbl" id="crossTable"></table></div>
+      </div>
+    </div>
+
+    <!-- ══════ Tab: 부서별현황 ══════ -->
+    <div class="tab-content" id="tab-dept">
+      <div class="chart-row">
+        <div class="chart-box chart-full"><h3>관리부서별 건수</h3><canvas id="chartDeptFullBar"></canvas></div>
+      </div>
+      <div class="chart-row">
+        <div class="chart-box chart-full"><h3>계약부서별 건수</h3><canvas id="chartContDeptBar"></canvas></div>
+      </div>
+      <div class="section">
+        <div class="section-title">부서별 상세 실적</div>
+        <div class="tbl-wrap"><table class="summary-tbl" id="deptSummaryTable"></table></div>
+      </div>
+    </div>
+
+    <!-- ══════ Tab: 서비스분석 ══════ -->
+    <div class="tab-content" id="tab-service">
+      <div class="chart-row">
+        <div class="chart-box"><h3>제공서비스별 건수</h3><canvas id="chartServiceBar"></canvas></div>
+        <div class="chart-box"><h3>서비스구분별 건수</h3><canvas id="chartSvcTypeBar"></canvas></div>
+      </div>
+      <div class="section">
+        <div class="section-title">서비스구분별 상세</div>
+        <div class="tbl-wrap"><table class="summary-tbl" id="svcDetailTable"></table></div>
+      </div>
+    </div>
+
+    <!-- ══════ Tab: 계약현황 ══════ -->
+    <div class="tab-content" id="tab-contract">
+      <div class="section">
+        <div class="section-title">일자별 계약 추이 (계약서작성일 기준)</div>
+        <div class="chart-box chart-full"><canvas id="chartDailyLine"></canvas></div>
+      </div>
+      <div class="section">
+        <div class="section-title">POS 종류별 현황</div>
+        <div class="chart-row">
+          <div class="chart-box"><h3>POS별 건수</h3><canvas id="chartPosPie"></canvas></div>
+          <div class="chart-box"><h3>접수조건별 건수</h3><canvas id="chartCondPie"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════ Tab: 거래상세 ══════ -->
+    <div class="tab-content" id="tab-detail">
+      <div class="tbl-wrap">
+        <div class="tbl-toolbar">
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="text" id="detailSearch" placeholder="검색 (계약번호/경비상호/부서/담당자 등)">
+            <select id="detailPageSize">
+              <option value="50">50행</option>
+              <option value="100">100행</option>
+              <option value="200">200행</option>
+            </select>
+          </div>
+          <div class="tbl-info" id="detailInfo"></div>
+          <button class="btn-dl" onclick="downloadFiltered()" style="margin-left:auto;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+            엑셀 다운로드
+          </button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-tbl" id="detailTable">
+            <thead id="detailThead"></thead>
+            <tbody id="detailTbody"></tbody>
+          </table>
+        </div>
+        <div class="tbl-footer">
+          <div class="tbl-info" id="detailPageInfo"></div>
+          <div class="pager" id="detailPager"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   ██  설정 영역: 컬럼명 매핑                                    ██
+   ██  사용자의 엑셀 컬럼명에 맞게 아래 값을 수정하세요           ██
+   ═══════════════════════════════════════════════════════════════ */
+const COL = {
+  // ─── 핵심 식별 ───
+  contractNo:  ['계약번호'],
+  storeName:   ['경비상호'],
+  condition:   ['계약접수조건', '계약검수조건'],
+  approval:    ['승인상태'],
+  stage:       ['진행단계'],
+  approvalDate:['가맹승인일'],
+  opinion:     ['진행확인의견'],
+
+  // ─── 장비/서비스 ───
+  quantity:    ['수량'],
+  pos:         ['POS'],
+  tid:         ['TID'],
+  accessInfo:  ['접속정보'],
+  service:     ['제공서비스'],
+  serviceType: ['서비스구분'],
+
+  // ─── 일자 ───
+  contractDate:['계약서작성일'],
+  curStatus:   ['현상태'],
+  startDate:   ['경비개시일'],
+  applyDate:   ['계약적용일'],
+  endDate:     ['중지일자'],
+  restartDate: ['재경비일자'],
+  cancelDate:  ['해약일자'],
+
+  // ─── 인원/부서 ───
+  ceo:         ['대표자'],
+  contDept:    ['계약부서'],
+  contManager: ['계약담당'],
+  mgmtDept:    ['관리부서'],
+  mgmtManager: ['관리담당'],
+  stratDept:   ['지역전략부서'],
+  stratContMgr:['지역전략계약담당'],
+  stratMgmtMgr:['지역전약관리담당'],
+};
+
+/* ─── 필터 대상 컬럼 키 & 표시명 ─── */
+const FILTER_DEFS = [
+  { key: 'stage',       label: '진행단계' },
+  { key: 'curStatus',   label: '현상태' },
+  { key: 'service',     label: '제공서비스' },
+  { key: 'serviceType', label: '서비스구분' },
+  { key: 'contDept',    label: '계약부서' },
+  { key: 'mgmtDept',    label: '관리부서' },
+  { key: 'condition',   label: '접수조건' },
+  { key: 'approval',    label: '승인상태' },
+];
+
+/* ─── 계약조회 시 표시할 필드 (순서대로) ─── */
+const LOOKUP_FIELDS = [
+  { key: 'contractNo',  label: '계약번호' },
+  { key: 'storeName',   label: '경비상호' },
+  { key: 'condition',   label: '계약접수조건' },
+  { key: 'approval',    label: '승인상태' },
+  { key: 'stage',       label: '진행단계' },
+  { key: 'approvalDate',label: '가맹승인일' },
+  { key: 'opinion',     label: '진행확인의견' },
+  { key: 'curStatus',   label: '현상태' },
+  { key: 'quantity',    label: '수량' },
+  { key: 'pos',         label: 'POS' },
+  { key: 'tid',         label: 'TID' },
+  { key: 'accessInfo',  label: '접속정보' },
+  { key: 'service',     label: '제공서비스' },
+  { key: 'serviceType', label: '서비스구분' },
+  { key: 'contractDate',label: '계약서작성일' },
+  { key: 'ceo',         label: '대표자' },
+  { key: 'startDate',   label: '경비개시일' },
+  { key: 'applyDate',   label: '계약적용일' },
+  { key: 'endDate',     label: '중지일자' },
+  { key: 'cancelDate',  label: '해약일자' },
+  { key: 'contDept',    label: '계약부서' },
+  { key: 'contManager', label: '계약담당' },
+  { key: 'mgmtDept',    label: '관리부서' },
+  { key: 'mgmtManager', label: '관리담당' },
+  { key: 'stratDept',   label: '지역전략부서' },
+  { key: 'stratContMgr',label: '지역전략계약담당' },
+  { key: 'stratMgmtMgr',label: '지역전약관리담당' },
+];
+
+/* ═══════════════════════════════════════════
+   글로벌 상태
+   ═══════════════════════════════════════════ */
+let RAW_DATA = [], HEADERS = [], MAPPED = {}, FILTERED = [];
+let FILTER_STATE = {}, UNIQUE_VALS = {}, DATE_RANGE = { min:null, max:null };
+let CHARTS = {}, DETAIL_SORT = { col:null, asc:true }, DETAIL_PAGE = 0, DETAIL_SEARCHED = [];
+let LOOKUP_FOUND = [];
+const DEBOUNCE_MS = 150;
+let _debounceTimer = null;
+
+const PALETTE = [
+  '#1a56db','#059669','#d97706','#dc2626','#7c3aed',
+  '#0891b2','#ea580c','#16a34a','#e11d48','#6366f1',
+  '#0d9488','#ca8a04','#be185d','#4f46e5','#0284c7',
+  '#65a30d','#c026d3','#0369a1','#b91c1c','#7e22ce'
+];
+
+/* ═══════════════════════════════════════════
+   유틸리티
+   ═══════════════════════════════════════════ */
+function fmt(n) { return (n||0).toLocaleString('ko-KR'); }
+function fmtPct(n) { return (n||0).toFixed(1)+'%'; }
+function parseNum(v) {
+  if(v==null) return 0; if(typeof v==='number') return v;
+  return parseFloat(String(v).replace(/[^0-9.\-]/g,''))||0;
+}
+function parseDate(v) {
+  if(!v) return null;
+  if(v instanceof Date && !isNaN(v)) return v;
+  if(typeof v==='number') { const d=new Date((v-25569)*86400000); return isNaN(d)?null:d; }
+  // "2026.03.16" → parse
+  const s = String(v).replace(/\./g,'-').replace(/\//g,'-');
+  const d = new Date(s);
+  return isNaN(d)?null:d;
+}
+function fmtDate(d) {
+  if(!d) return '';
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function findCol(headers, candidates) {
+  for(const c of candidates) {
+    const f = headers.find(h => h.trim()===c.trim());
+    if(f) return f;
+  }
+  for(const c of candidates) {
+    const f = headers.find(h => h.includes(c)||c.includes(h));
+    if(f) return f;
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════
+   파일 업로드 & 파싱
+   ═══════════════════════════════════════════ */
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const errMsg = document.getElementById('errMsg');
+
+document.getElementById('btnUpload').onclick = () => fileInput.click();
+fileInput.onchange = e => { if(e.target.files[0]) handleFile(e.target.files[0]); };
+dropzone.ondragover = e => { e.preventDefault(); dropzone.classList.add('dragover'); };
+dropzone.ondragleave = e => { e.preventDefault(); dropzone.classList.remove('dragover'); };
+dropzone.ondrop = e => {
+  e.preventDefault(); dropzone.classList.remove('dragover');
+  if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+};
+
+function handleFile(file) {
+  errMsg.textContent = '';
+  const ext = file.name.split('.').pop().toLowerCase();
+  if(!['xlsx','xlsm','xls','csv'].includes(ext)) {
+    errMsg.textContent = '⚠️ .xlsx, .xlsm, .xls, .csv 파일만 지원합니다.';
+    return;
+  }
+  showLoading(true);
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      // 'Data' 시트 우선, 없으면 첫번째
+      const sheetName = wb.SheetNames.includes('Data') ? 'Data' : wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+
+      /* ═══ 스마트 헤더 감지 ═══
+         엑셀 파일에 타이틀 행(예: "가맹 계약 관리[스마트오더]")이
+         있을 수 있으므로, '계약번호' 등 핵심 컬럼명이 포함된 행을
+         자동으로 찾아서 해당 행부터 파싱합니다. */
+      const KNOWN_COLS = ['계약번호','경비상호','승인상태','진행단계','현상태','계약부서','관리부서'];
+      const aoa = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+
+      let headerRowIdx = 0;
+      for (let i = 0; i < Math.min(aoa.length, 15); i++) {
+        const row = aoa[i];
+        if (!row || !row.length) continue;
+        const rowVals = row.map(v => String(v||'').trim());
+        // 핵심 컬럼명이 3개 이상 매칭되면 헤더행으로 판단
+        const matchCount = KNOWN_COLS.filter(kc => rowVals.some(rv => rv === kc)).length;
+        if (matchCount >= 3) {
+          headerRowIdx = i;
+          break;
+        }
+      }
+
+      // 감지된 헤더행 기준으로 재파싱
+      const headerRow = aoa[headerRowIdx].map((v,ci) => {
+        const s = String(v||'').trim();
+        return s || ('col_'+ci);
+      });
+
+      const json = [];
+      for (let i = headerRowIdx + 1; i < aoa.length; i++) {
+        const row = aoa[i];
+        if (!row || !row.length) continue;
+        // 빈 행 스킵 (첫 2개 셀이 모두 비어있으면)
+        if (!row[0] && !row[1]) continue;
+        const obj = {};
+        for (let c = 0; c < headerRow.length; c++) {
+          obj[headerRow[c]] = (c < row.length) ? row[c] : '';
+        }
+        json.push(obj);
+      }
+
+      if(!json.length) throw new Error('데이터가 비어있습니다.');
+      HEADERS = headerRow.filter(h => !h.startsWith('col_'));
+      // col_ 로 시작하는 빈 컬럼도 실제 데이터가 있으면 포함
+      headerRow.forEach(h => {
+        if (h.startsWith('col_') && json.some(r => r[h] && String(r[h]).trim())) {
+          HEADERS.push(h);
+        }
+      });
+      RAW_DATA = json;
+
+      console.log(`[대시보드] 헤더행: ${headerRowIdx+1}행 | 컬럼: ${HEADERS.join(', ')} | 데이터: ${RAW_DATA.length}건`);
+
+      mapColumns();
+      initDashboard();
+    } catch(err) {
+      errMsg.textContent = '⚠️ 파일 처리 오류: '+err.message;
+      console.error(err);
+      showLoading(false);
+    }
+  };
+  reader.onerror = () => { errMsg.textContent='⚠️ 파일 읽기 실패'; showLoading(false); };
+  reader.readAsArrayBuffer(file);
+}
+
+function mapColumns() {
+  MAPPED = {};
+  let mapped = 0, unmapped = [];
+  for(const [key, candidates] of Object.entries(COL)) {
+    MAPPED[key] = findCol(HEADERS, candidates);
+    if(MAPPED[key]) mapped++;
+    else unmapped.push(key);
+  }
+  console.log(`[대시보드] 컬럼 매핑: ${mapped}/${Object.keys(COL).length} 성공`, MAPPED);
+  if(unmapped.length) console.log(`[대시보드] 미매핑 필드:`, unmapped);
+}
+
+/* ═══════════════════════════════════════════
+   대시보드 초기화
+   ═══════════════════════════════════════════ */
+function initDashboard() {
+  // 전처리
+  RAW_DATA.forEach(r => {
+    if(MAPPED.contractDate) r._date = parseDate(r[MAPPED.contractDate]);
+    if(MAPPED.quantity) r._qty = parseNum(r[MAPPED.quantity]);
+  });
+
+  // 날짜 범위 (대용량 안전)
+  let minDate = null, maxDate = null;
+  RAW_DATA.forEach(r => {
+    if(r._date) {
+      if(!minDate || r._date < minDate) minDate = r._date;
+      if(!maxDate || r._date > maxDate) maxDate = r._date;
+    }
+  });
+  if(minDate) {
+    DATE_RANGE.min = minDate;
+    DATE_RANGE.max = maxDate;
+    document.getElementById('dateFrom').value = fmtDate(DATE_RANGE.min);
+    document.getElementById('dateTo').value = fmtDate(DATE_RANGE.max);
+  }
+
+  // 유니크값 & 필터 초기화
+  FILTER_DEFS.forEach(({key}) => {
+    const col = MAPPED[key];
+    if(col) {
+      const vals = [...new Set(RAW_DATA.map(r=>String(r[col]??'')).filter(v=>v!==''))].sort();
+      UNIQUE_VALS[key] = vals;
+      FILTER_STATE[key] = new Set(vals);
+    } else {
+      UNIQUE_VALS[key] = [];
+      FILTER_STATE[key] = new Set();
+    }
+  });
+
+  buildFilterUI();
+  bindEvents();
+
+  document.getElementById('dropzoneWrap').style.display='none';
+  document.getElementById('dashboardWrap').style.display='block';
+
+  const mappedCount = Object.values(MAPPED).filter(v=>v).length;
+  const metaParts = [`${RAW_DATA.length}건 로드`];
+  if(DATE_RANGE.min) metaParts.push(`${fmtDate(DATE_RANGE.min)} ~ ${fmtDate(DATE_RANGE.max)}`);
+  metaParts.push(`매핑: ${mappedCount}/${Object.keys(COL).length}컬럼`);
+  document.getElementById('headerMeta').textContent = metaParts.join(' | ');
+
+  applyFilters();
+  showLoading(false);
+}
+
+/* ═══════════════════════════════════════════
+   필터 UI
+   ═══════════════════════════════════════════ */
+function buildFilterUI() {
+  const row = document.getElementById('filterRow');
+  FILTER_DEFS.forEach(({key, label}) => {
+    if(!UNIQUE_VALS[key].length) return;
+    const grp = document.createElement('div');
+    grp.className = 'filter-group';
+    const lbl = document.createElement('label');
+    lbl.textContent = label;
+    grp.appendChild(lbl);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'ms-wrap';
+    const btn = document.createElement('button');
+    btn.className='ms-btn'; btn.type='button'; btn.textContent='전체'; btn.dataset.key=key;
+    const dd = document.createElement('div');
+    dd.className='ms-dropdown'; dd.dataset.key=key;
+
+    const actions = document.createElement('div');
+    actions.className='ms-actions';
+    const btnAll = document.createElement('button'); btnAll.type='button'; btnAll.textContent='전체 선택';
+    btnAll.onclick=e=>{e.stopPropagation();toggleAll(key,true);};
+    const btnNone = document.createElement('button'); btnNone.type='button'; btnNone.textContent='전체 해제';
+    btnNone.onclick=e=>{e.stopPropagation();toggleAll(key,false);};
+    actions.appendChild(btnAll); actions.appendChild(btnNone);
+    dd.appendChild(actions);
+
+    UNIQUE_VALS[key].forEach(val => {
+      const l = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type='checkbox'; cb.checked=true; cb.value=val; cb.dataset.key=key;
+      cb.onchange=()=>onCheckChange(key,val,cb.checked);
+      l.appendChild(cb); l.appendChild(document.createTextNode(' '+val));
+      dd.appendChild(l);
+    });
+
+    btn.onclick=e=>{
+      e.stopPropagation();
+      document.querySelectorAll('.ms-dropdown.open').forEach(d=>{if(d!==dd)d.classList.remove('open');});
+      dd.classList.toggle('open');
+    };
+
+    wrap.appendChild(btn); wrap.appendChild(dd); grp.appendChild(wrap); row.appendChild(grp);
+  });
+  document.addEventListener('click',()=>{document.querySelectorAll('.ms-dropdown.open').forEach(d=>d.classList.remove('open'));});
+}
+
+function toggleAll(key,selectAll) {
+  const dd=document.querySelector(`.ms-dropdown[data-key="${key}"]`);
+  dd.querySelectorAll('input[type=checkbox]').forEach(cb=>{cb.checked=selectAll;});
+  FILTER_STATE[key] = selectAll ? new Set(UNIQUE_VALS[key]) : new Set();
+  updateFilterBtnText(key); scheduleFilter();
+}
+function onCheckChange(key,val,checked) {
+  if(checked) FILTER_STATE[key].add(val); else FILTER_STATE[key].delete(val);
+  updateFilterBtnText(key); scheduleFilter();
+}
+function updateFilterBtnText(key) {
+  const btn=document.querySelector(`.ms-btn[data-key="${key}"]`);
+  const total=UNIQUE_VALS[key].length, selected=FILTER_STATE[key].size;
+  if(selected===total) btn.textContent='전체';
+  else if(selected===0) btn.textContent='없음';
+  else if(selected<=2) btn.textContent=[...FILTER_STATE[key]].join(', ');
+  else btn.textContent=selected+'개 선택';
+}
+
+/* ═══════════════════════════════════════════
+   이벤트
+   ═══════════════════════════════════════════ */
+function bindEvents() {
+  document.getElementById('dateFrom').onchange=scheduleFilter;
+  document.getElementById('dateTo').onchange=scheduleFilter;
+
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.onclick=()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    };
+  });
+
+  document.getElementById('detailSearch').oninput = debounce(()=>{DETAIL_PAGE=0;renderDetail();}, DEBOUNCE_MS);
+  document.getElementById('detailPageSize').onchange=()=>{DETAIL_PAGE=0;renderDetail();};
+
+  // 계약조회
+  document.getElementById('btnLookup').onclick=doLookup;
+  document.getElementById('btnLookupClear').onclick=clearLookup;
+  document.getElementById('lookupInput').onkeydown=e=>{if(e.key==='Enter')doLookup();};
+}
+
+function debounce(fn,ms){let t;return function(...a){clearTimeout(t);t=setTimeout(()=>fn(...a),ms);};}
+function scheduleFilter(){clearTimeout(_debounceTimer);_debounceTimer=setTimeout(applyFilters,DEBOUNCE_MS);}
+
+/* ═══════════════════════════════════════════
+   계약번호 조회
+   ═══════════════════════════════════════════ */
+function doLookup() {
+  const q = (document.getElementById('lookupInput').value||'').trim();
+  const resultDiv = document.getElementById('lookupResult');
+  const dlGroup = document.getElementById('lookupDlGroup');
+  if(!q) { resultDiv.classList.remove('show'); dlGroup.style.display='none'; LOOKUP_FOUND=[]; return; }
+
+  const col = MAPPED.contractNo;
+  const found = RAW_DATA.filter(r => String(r[col]||'').includes(q));
+  LOOKUP_FOUND = found;
+
+  if(!found.length) {
+    resultDiv.innerHTML = `<div class="lr-not-found">⚠️ 계약번호 "${q}"에 해당하는 데이터가 없습니다.</div>`;
+    resultDiv.classList.add('show');
+    dlGroup.style.display='none';
+    return;
+  }
+
+  dlGroup.style.display='flex';
+
+  let html = '';
+  found.forEach((r, idx) => {
+    const status = String(r[MAPPED.curStatus]||'');
+    const badgeClass = status==='경비'?'badge-경비':status==='예정'?'badge-예정':status==='해약'?'badge-해약':'badge-default';
+
+    html += `<div ${idx>0?'style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);"':''}>`;
+    html += `<div class="lr-header">`;
+    html += `<div class="lr-title">${r[MAPPED.storeName]||'-'}</div>`;
+    html += `<div>
+      <span class="lr-badge ${badgeClass}">${status||'-'}</span>
+      <span class="lr-badge" style="background:#f3f4f6;color:var(--text-sub);margin-left:4px;">${r[MAPPED.stage]||'-'}</span>
+    </div>`;
+    html += `</div>`;
+    html += `<div class="lr-grid">`;
+
+    LOOKUP_FIELDS.forEach(({key, label}) => {
+      const colName = MAPPED[key];
+      let val = colName ? (r[colName]??'') : '';
+      if(val instanceof Date) val = fmtDate(val);
+      if(val===''||val==null) val = '-';
+      html += `<div class="lr-item"><div class="lr-label">${label}</div><div class="lr-value">${val}</div></div>`;
+    });
+
+    html += `</div></div>`;
+  });
+
+  resultDiv.innerHTML = html;
+  resultDiv.classList.add('show');
+}
+
+function clearLookup() {
+  document.getElementById('lookupInput').value = '';
+  document.getElementById('lookupResult').classList.remove('show');
+  document.getElementById('lookupDlGroup').style.display='none';
+  LOOKUP_FOUND = [];
+}
+
+/* ═══════════════════════════════════════════
+   필터 적용
+   ═══════════════════════════════════════════ */
+function applyFilters() {
+  const from = document.getElementById('dateFrom').value ? new Date(document.getElementById('dateFrom').value+'T00:00:00') : null;
+  const to = document.getElementById('dateTo').value ? new Date(document.getElementById('dateTo').value+'T23:59:59') : null;
+
+  FILTERED = RAW_DATA.filter(r => {
+    if(from && r._date && r._date<from) return false;
+    if(to && r._date && r._date>to) return false;
+    for(const {key} of FILTER_DEFS) {
+      const col=MAPPED[key];
+      if(!col||!UNIQUE_VALS[key].length) continue;
+      if(FILTER_STATE[key].size===0) return false;
+      if(FILTER_STATE[key].size<UNIQUE_VALS[key].length) {
+        if(!FILTER_STATE[key].has(String(r[col]??''))) return false;
+      }
+    }
+    return true;
+  });
+
+  updateFilterSummary();
+  renderAll();
+}
+
+function updateFilterSummary() {
+  const chips=document.getElementById('filterChips');
+  const summary=document.getElementById('filterSummary');
+  let chipHtml='';
+  FILTER_DEFS.forEach(({key,label})=>{
+    if(!UNIQUE_VALS[key].length) return;
+    const total=UNIQUE_VALS[key].length, selected=FILTER_STATE[key].size;
+    if(selected<total&&selected>0){
+      const vals=[...FILTER_STATE[key]];
+      const display=vals.length<=3?vals.join(', '):`${vals.slice(0,2).join(', ')} 외 ${vals.length-2}건`;
+      chipHtml+=`<span class="filter-chip">${label}: ${display}</span>`;
+    }
+  });
+  chips.innerHTML=chipHtml;
+  chips.style.display=chipHtml?'flex':'none';
+  summary.textContent=`필터 결과: ${FILTERED.length}건 / 전체 ${RAW_DATA.length}건`;
+}
+
+/* ═══════════════════════════════════════════
+   집계 (단일 pass)
+   ═══════════════════════════════════════════ */
+function aggregate() {
+  const agg = {
+    total:FILTERED.length, totalQty:0,
+    byStage:{}, byStatus:{}, byService:{}, bySvcType:{},
+    byMgmtDept:{}, byContDept:{}, byCond:{}, byPos:{}, byDate:{},
+    // 크로스탭: mgmtDept × stage
+    cross: {},
+    statusCount: { '경비':0, '예정':0, '해약':0 },
+  };
+
+  for(const r of FILTERED) {
+    agg.totalQty += r._qty||0;
+    const stage = String(r[MAPPED.stage]||'미분류');
+    const status = String(r[MAPPED.curStatus]||'미분류');
+    const svc = String(r[MAPPED.service]||'미분류');
+    const svcType = String(r[MAPPED.serviceType]||'미분류');
+    const mgmt = String(r[MAPPED.mgmtDept]||'미분류');
+    const cont = String(r[MAPPED.contDept]||'미분류');
+    const cond = String(r[MAPPED.condition]||'미분류');
+    const pos = String(r[MAPPED.pos]||'없음');
+
+    agg.byStage[stage]=(agg.byStage[stage]||0)+1;
+    agg.byStatus[status]=(agg.byStatus[status]||0)+1;
+    agg.byService[svc]=(agg.byService[svc]||0)+1;
+    agg.bySvcType[svcType]=(agg.bySvcType[svcType]||0)+1;
+    agg.byMgmtDept[mgmt]=(agg.byMgmtDept[mgmt]||0)+1;
+    agg.byContDept[cont]=(agg.byContDept[cont]||0)+1;
+    agg.byCond[cond]=(agg.byCond[cond]||0)+1;
+    if(pos) agg.byPos[pos]=(agg.byPos[pos]||0)+1;
+
+    if(status in agg.statusCount) agg.statusCount[status]++;
+
+    if(r._date) { const dk=fmtDate(r._date); agg.byDate[dk]=(agg.byDate[dk]||0)+1; }
+
+    // 크로스탭
+    if(!agg.cross[mgmt]) agg.cross[mgmt]={};
+    agg.cross[mgmt][stage]=(agg.cross[mgmt][stage]||0)+1;
+  }
+  return agg;
+}
+
+/* ═══════════════════════════════════════════
+   렌더링
+   ═══════════════════════════════════════════ */
+function renderAll() {
+  const agg = aggregate();
+  renderKPI(agg);
+  renderCharts(agg);
+  renderTables(agg);
+  DETAIL_PAGE=0; renderDetail();
+}
+
+/* ─── KPI Cards ─── */
+function renderKPI(agg) {
+  const grid=document.getElementById('kpiGrid');
+  const stageKeys = Object.keys(agg.byStage);
+  grid.innerHTML=`
+    <div class="kpi-card blue"><div class="kpi-label">총 건수</div><div class="kpi-value">${agg.total}</div><div class="kpi-sub">필터 적용 결과</div></div>
+    <div class="kpi-card orange"><div class="kpi-label">메뉴요청</div><div class="kpi-value">${agg.byStage['메뉴요청']||0}</div></div>
+    <div class="kpi-card purple"><div class="kpi-label">설치준비완료</div><div class="kpi-value">${agg.byStage['설치준비완료']||0}</div></div>
+    <div class="kpi-card green"><div class="kpi-label">설계검수 완료</div><div class="kpi-value">${agg.byStage['설계검수 완료']||0}</div></div>
+    <div class="kpi-card"><div class="kpi-label">대기중</div><div class="kpi-value">${agg.byStage['대기중']||0}</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">경비(운영중)</div><div class="kpi-value">${agg.statusCount['경비']}</div></div>
+    <div class="kpi-card"><div class="kpi-label">예정</div><div class="kpi-value">${agg.statusCount['예정']}</div></div>
+    <div class="kpi-card red"><div class="kpi-label">해약</div><div class="kpi-value">${agg.statusCount['해약']}</div></div>
+  `;
+}
+
+/* ─── Charts (instance reuse) ─── */
+function getOrCreateChart(id,config) {
+  if(CHARTS[id]){ const c=CHARTS[id]; c.data=config.data; if(config.options)Object.assign(c.options,config.options); c.update('none'); return c; }
+  const ctx=document.getElementById(id);
+  if(!ctx) return null;
+  CHARTS[id]=new Chart(ctx,config);
+  return CHARTS[id];
+}
+
+function sortedEntries(obj,limit) {
+  let e=Object.entries(obj).filter(x=>x[0]&&x[0]!=='없음'||x[1]>0).sort((a,b)=>b[1]-a[1]);
+  if(limit&&e.length>limit){const top=e.slice(0,limit);const etc=e.slice(limit).reduce((s,x)=>s+x[1],0);if(etc>0)top.push(['기타',etc]);return top;}
+  return e;
+}
+
+function renderPie(id,entries) {
+  if(!entries.length) return;
+  getOrCreateChart(id,{
+    type:'doughnut',
+    data:{ labels:entries.map(e=>e[0]), datasets:[{data:entries.map(e=>e[1]),backgroundColor:PALETTE.slice(0,entries.length),borderWidth:1}] },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{position:'right',labels:{font:{size:11},boxWidth:12,padding:8}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw}건 (${fmtPct(ctx.raw/ctx.dataset.data.reduce((a,b)=>a+b,0)*100)})`}}
+      }
+    }
+  });
+}
+function renderBar(id,entries,label,horizontal) {
+  if(!entries.length) return;
+  const isH = horizontal ?? entries.length>6;
+  getOrCreateChart(id,{
+    type:'bar',
+    data:{ labels:entries.map(e=>e[0]), datasets:[{label,data:entries.map(e=>e[1]),backgroundColor:PALETTE.slice(0,entries.length),borderRadius:4,maxBarThickness:36}] },
+    options:{
+      responsive:true, maintainAspectRatio:false, indexAxis:isH?'y':'x',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw+'건'}}},
+      scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}
+    }
+  });
+}
+
+function renderCharts(agg) {
+  // Overview
+  renderPie('chartStagePie', sortedEntries(agg.byStage));
+  renderPie('chartStatusPie', sortedEntries(agg.byStatus));
+  renderPie('chartServicePie', sortedEntries(agg.byService));
+  renderBar('chartDeptBar', sortedEntries(agg.byMgmtDept,10), '건수', true);
+
+  // 진행현황
+  renderBar('chartStageBar', sortedEntries(agg.byStage), '건수', false);
+  renderBar('chartStatusBar', sortedEntries(agg.byStatus), '건수', false);
+
+  // 부서별
+  renderBar('chartDeptFullBar', sortedEntries(agg.byMgmtDept), '건수', true);
+  renderBar('chartContDeptBar', sortedEntries(agg.byContDept), '건수', true);
+
+  // 서비스
+  renderBar('chartServiceBar', sortedEntries(agg.byService), '건수', true);
+  renderBar('chartSvcTypeBar', sortedEntries(agg.bySvcType), '건수', true);
+
+  // 계약현황 - 일별 라인
+  const dateKeys=Object.keys(agg.byDate).sort();
+  getOrCreateChart('chartDailyLine',{
+    type:'line',
+    data:{
+      labels:dateKeys,
+      datasets:[{label:'계약건수',data:dateKeys.map(k=>agg.byDate[k]),borderColor:'#1a56db',backgroundColor:'rgba(26,86,219,.1)',fill:true,tension:.3,pointRadius:dateKeys.length>30?0:4,borderWidth:2}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw+'건'}}},
+      scales:{x:{ticks:{maxTicksLimit:12,font:{size:10}}},y:{ticks:{font:{size:10},stepSize:1}}}
+    }
+  });
+
+  renderPie('chartPosPie', sortedEntries(agg.byPos));
+  renderPie('chartCondPie', sortedEntries(agg.byCond));
+}
+
+/* ─── Tables ─── */
+function renderTables(agg) {
+  // 진행단계 상세
+  const stageT=document.getElementById('stageDetailTable');
+  let h='<thead><tr><th>진행단계</th><th>건수</th><th>비율</th></tr></thead><tbody>';
+  sortedEntries(agg.byStage).forEach(([k,v])=>{
+    h+=`<tr><td style="text-align:left">${k}</td><td>${v}</td><td>${fmtPct(agg.total?v/agg.total*100:0)}</td></tr>`;
+  });
+  h+='</tbody>'; stageT.innerHTML=h;
+
+  // 크로스탭
+  const crossT=document.getElementById('crossTable');
+  const stages=[...new Set(FILTERED.map(r=>String(r[MAPPED.stage]||'미분류')))].sort();
+  const depts=Object.keys(agg.cross).sort();
+  let ch='<thead><tr><th>관리부서</th>'+stages.map(s=>`<th>${s}</th>`).join('')+'<th>합계</th></tr></thead><tbody>';
+  depts.forEach(d=>{
+    const total=stages.reduce((s,st)=>s+(agg.cross[d][st]||0),0);
+    ch+=`<tr><td style="text-align:left">${d}</td>${stages.map(st=>`<td>${agg.cross[d][st]||'-'}</td>`).join('')}<td><strong>${total}</strong></td></tr>`;
+  });
+  ch+='</tbody>'; crossT.innerHTML=ch;
+
+  // 부서 상세
+  const deptT=document.getElementById('deptSummaryTable');
+  let dh='<thead><tr><th>관리부서</th><th>건수</th><th>비율</th></tr></thead><tbody>';
+  sortedEntries(agg.byMgmtDept).forEach(([k,v])=>{
+    dh+=`<tr><td style="text-align:left">${k}</td><td>${v}</td><td>${fmtPct(agg.total?v/agg.total*100:0)}</td></tr>`;
+  });
+  dh+='</tbody>'; deptT.innerHTML=dh;
+
+  // 서비스 상세
+  const svcT=document.getElementById('svcDetailTable');
+  let sh='<thead><tr><th>서비스구분</th><th>건수</th><th>비율</th></tr></thead><tbody>';
+  sortedEntries(agg.bySvcType).forEach(([k,v])=>{
+    sh+=`<tr><td style="text-align:left">${k}</td><td>${v}</td><td>${fmtPct(agg.total?v/agg.total*100:0)}</td></tr>`;
+  });
+  sh+='</tbody>'; svcT.innerHTML=sh;
+}
+
+/* ═══════════════════════════════════════════
+   거래상세 (페이지네이션 + 검색 + 정렬)
+   ═══════════════════════════════════════════ */
+function renderDetail() {
+  const searchVal=(document.getElementById('detailSearch').value||'').toLowerCase().trim();
+  const pageSize=parseInt(document.getElementById('detailPageSize').value);
+
+  if(searchVal) {
+    DETAIL_SEARCHED=FILTERED.filter(r=>HEADERS.some(h=>String(r[h]||'').toLowerCase().includes(searchVal)));
+  } else {
+    DETAIL_SEARCHED=FILTERED;
+  }
+
+  if(DETAIL_SORT.col){
+    const col=DETAIL_SORT.col, asc=DETAIL_SORT.asc?1:-1;
+    DETAIL_SEARCHED.sort((a,b)=>{
+      let va=a[col],vb=b[col];
+      if(typeof va==='number'&&typeof vb==='number') return(va-vb)*asc;
+      va=String(va||'');vb=String(vb||'');
+      return va.localeCompare(vb,'ko')*asc;
+    });
+  }
+
+  const totalRows=DETAIL_SEARCHED.length;
+  const totalPages=Math.max(1,Math.ceil(totalRows/pageSize));
+  if(DETAIL_PAGE>=totalPages) DETAIL_PAGE=totalPages-1;
+  if(DETAIL_PAGE<0) DETAIL_PAGE=0;
+  const start=DETAIL_PAGE*pageSize, end=Math.min(start+pageSize,totalRows);
+  const pageData=DETAIL_SEARCHED.slice(start,end);
+
+  // 표시할 컬럼 (주요 컬럼 우선)
+  const showCols = HEADERS;
+
+  const thead=document.getElementById('detailThead');
+  thead.innerHTML='<tr>'+showCols.map(h=>{
+    let icon='↕';
+    if(DETAIL_SORT.col===h) icon=DETAIL_SORT.asc?'↑':'↓';
+    return `<th data-col="${h}">${h} <span class="sort-icon">${icon}</span></th>`;
+  }).join('')+'</tr>';
+
+  thead.querySelectorAll('th').forEach(th=>{
+    th.onclick=()=>{
+      const col=th.dataset.col;
+      if(DETAIL_SORT.col===col) DETAIL_SORT.asc=!DETAIL_SORT.asc;
+      else {DETAIL_SORT.col=col;DETAIL_SORT.asc=true;}
+      renderDetail();
+    };
+  });
+
+  const tbody=document.getElementById('detailTbody');
+  let html='';
+  for(const r of pageData) {
+    html+='<tr>';
+    for(const h of showCols) {
+      let v=r[h];
+      if(v instanceof Date) v=fmtDate(v);
+      else if(v==null||v==='') v='-';
+
+      // 현상태 배지
+      if(h===MAPPED.curStatus && typeof v==='string' && ['경비','예정','해약'].includes(v)){
+        v=`<span class="status-tag ${v}">${v}</span>`;
+      }
+      // 진행단계 배지
+      else if(h===MAPPED.stage && typeof v==='string'){
+        const cls=v.replace(/\s/g,'');
+        v=`<span class="stage-tag ${cls}">${v}</span>`;
+      }
+
+      html+=`<td>${v}</td>`;
+    }
+    html+='</tr>';
+  }
+  if(!pageData.length) html=`<tr><td colspan="${showCols.length}" style="text-align:center;padding:24px;color:var(--text-sub)">데이터가 없습니다.</td></tr>`;
+  tbody.innerHTML=html;
+
+  document.getElementById('detailInfo').textContent=`총 ${fmt(totalRows)}건${searchVal?' (검색 적용)':''}`;
+  document.getElementById('detailPageInfo').textContent=totalRows>0?`${fmt(start+1)}-${fmt(end)} / ${fmt(totalRows)}건`:'';
+  renderPager(totalPages);
+}
+
+function renderPager(totalPages) {
+  const pager=document.getElementById('detailPager');
+  let h='';
+  h+=`<button ${DETAIL_PAGE===0?'disabled':''} onclick="goPage(0)">≪</button>`;
+  h+=`<button ${DETAIL_PAGE===0?'disabled':''} onclick="goPage(${DETAIL_PAGE-1})">‹</button>`;
+  let s=Math.max(0,DETAIL_PAGE-3), e=Math.min(totalPages,s+7);
+  if(e-s<7) s=Math.max(0,e-7);
+  for(let i=s;i<e;i++) h+=`<button class="${i===DETAIL_PAGE?'active':''}" onclick="goPage(${i})">${i+1}</button>`;
+  h+=`<button ${DETAIL_PAGE>=totalPages-1?'disabled':''} onclick="goPage(${DETAIL_PAGE+1})">›</button>`;
+  h+=`<button ${DETAIL_PAGE>=totalPages-1?'disabled':''} onclick="goPage(${totalPages-1})">≫</button>`;
+  pager.innerHTML=h;
+}
+function goPage(p){DETAIL_PAGE=p;renderDetail();}
+function showLoading(s){document.getElementById('loadingOverlay').classList.toggle('show',s);}
+
+document.getElementById('headerDate').textContent=new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'short'});
+
+/* ═══════════════════════════════════════════════════════════════
+   ██  엑셀 다운로드 기능                                        ██
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ─── 토스트 메시지 ─── */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+/* ─── 날짜값 정리 (엑셀 출력용) ─── */
+function cleanVal(v) {
+  if (v instanceof Date) return fmtDate(v);
+  if (v === null || v === undefined) return '';
+  return v;
+}
+
+/* ─── 데이터 배열을 SheetJS 시트로 변환 ─── */
+function dataToSheet(dataArr, columns) {
+  const cols = columns || HEADERS;
+  const rows = dataArr.map(r => {
+    const obj = {};
+    cols.forEach(h => { obj[h] = cleanVal(r[h]); });
+    return obj;
+  });
+  return XLSX.utils.json_to_sheet(rows, { header: cols });
+}
+
+/* ─── 2차원 배열을 시트로 변환 ─── */
+function aoa_to_sheet(aoa) {
+  return XLSX.utils.aoa_to_sheet(aoa);
+}
+
+/* ─── 시트에 컬럼 너비 자동 설정 ─── */
+function autoWidth(ws, data, headers) {
+  const colWidths = headers.map((h, i) => {
+    let max = h.length;
+    for (const row of data) {
+      const v = String(row[h] ?? '');
+      // 한글은 2배 너비 계산
+      const len = [...v].reduce((s, c) => s + (c.charCodeAt(0) > 127 ? 2 : 1), 0);
+      if (len > max) max = len;
+    }
+    return { wch: Math.min(max + 2, 40) };
+  });
+  ws['!cols'] = colWidths;
+}
+
+/* ─── 워크북 다운로드 헬퍼 ─── */
+function downloadWB(wb, filename) {
+  XLSX.writeFile(wb, filename);
+  showToast(`✅ ${filename} 다운로드 완료`);
+}
+
+/* ─── 타임스탬프 문자열 ─── */
+function ts() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+/* ═══════════════════════════════════════════
+   1. 전체 엑셀 다운로드 (다중 시트)
+      - 원본 전체 데이터
+      - 필터 적용 데이터
+      - 진행단계별 요약
+      - 관리부서별 요약
+      - 크로스탭 (관리부서×진행단계)
+      - 서비스구분별 요약
+   ═══════════════════════════════════════════ */
+function downloadAll() {
+  if (!RAW_DATA.length) return showToast('⚠️ 데이터가 없습니다.');
+
+  const wb = XLSX.utils.book_new();
+  const agg = aggregate();
+
+  // Sheet 1: 전체 데이터
+  const ws1 = dataToSheet(RAW_DATA, HEADERS);
+  autoWidth(ws1, RAW_DATA, HEADERS);
+  XLSX.utils.book_append_sheet(wb, ws1, '전체데이터');
+
+  // Sheet 2: 필터 적용 데이터
+  const ws2 = dataToSheet(FILTERED, HEADERS);
+  autoWidth(ws2, FILTERED, HEADERS);
+  XLSX.utils.book_append_sheet(wb, ws2, '필터적용데이터');
+
+  // Sheet 3: 진행단계별 요약
+  appendSummarySheet(wb, agg.byStage, '진행단계', '진행단계별요약', agg.total);
+
+  // Sheet 4: 현상태별 요약
+  appendSummarySheet(wb, agg.byStatus, '현상태', '현상태별요약', agg.total);
+
+  // Sheet 5: 관리부서별 요약
+  appendSummarySheet(wb, agg.byMgmtDept, '관리부서', '관리부서별요약', agg.total);
+
+  // Sheet 6: 계약부서별 요약
+  appendSummarySheet(wb, agg.byContDept, '계약부서', '계약부서별요약', agg.total);
+
+  // Sheet 7: 서비스구분별 요약
+  appendSummarySheet(wb, agg.bySvcType, '서비스구분', '서비스구분별요약', agg.total);
+
+  // Sheet 8: 관리부서×진행단계 크로스탭
+  appendCrossSheet(wb, agg);
+
+  // Sheet 9: KPI 요약
+  appendKpiSheet(wb, agg);
+
+  downloadWB(wb, `캡스_스마트오더_전체_${ts()}.xlsx`);
+}
+
+/* ═══════════════════════════════════════════
+   2. 필터 적용 데이터만 다운로드
+   ═══════════════════════════════════════════ */
+function downloadFiltered() {
+  if (!FILTERED.length) return showToast('⚠️ 필터 결과 데이터가 없습니다.');
+
+  const wb = XLSX.utils.book_new();
+
+  const ws = dataToSheet(FILTERED, HEADERS);
+  autoWidth(ws, FILTERED, HEADERS);
+  XLSX.utils.book_append_sheet(wb, ws, '필터적용데이터');
+
+  downloadWB(wb, `캡스_스마트오더_필터결과_${ts()}.xlsx`);
+}
+
+/* ═══════════════════════════════════════════
+   3. 요약 리포트 다운로드
+   ═══════════════════════════════════════════ */
+function downloadSummary() {
+  if (!FILTERED.length) return showToast('⚠️ 필터 결과 데이터가 없습니다.');
+
+  const wb = XLSX.utils.book_new();
+  const agg = aggregate();
+
+  // KPI 요약
+  appendKpiSheet(wb, agg);
+
+  // 진행단계별
+  appendSummarySheet(wb, agg.byStage, '진행단계', '진행단계별', agg.total);
+
+  // 현상태별
+  appendSummarySheet(wb, agg.byStatus, '현상태', '현상태별', agg.total);
+
+  // 관리부서별
+  appendSummarySheet(wb, agg.byMgmtDept, '관리부서', '관리부서별', agg.total);
+
+  // 계약부서별
+  appendSummarySheet(wb, agg.byContDept, '계약부서', '계약부서별', agg.total);
+
+  // 제공서비스별
+  appendSummarySheet(wb, agg.byService, '제공서비스', '제공서비스별', agg.total);
+
+  // 서비스구분별
+  appendSummarySheet(wb, agg.bySvcType, '서비스구분', '서비스구분별', agg.total);
+
+  // POS별
+  appendSummarySheet(wb, agg.byPos, 'POS', 'POS별', agg.total);
+
+  // 크로스탭
+  appendCrossSheet(wb, agg);
+
+  downloadWB(wb, `캡스_스마트오더_요약리포트_${ts()}.xlsx`);
+}
+
+/* ═══════════════════════════════════════════
+   4. 계약조회 원본 다운로드
+   ═══════════════════════════════════════════ */
+function downloadLookup() {
+  if (!LOOKUP_FOUND.length) return showToast('⚠️ 조회 결과가 없습니다.');
+
+  const wb = XLSX.utils.book_new();
+  const ws = dataToSheet(LOOKUP_FOUND, HEADERS);
+  autoWidth(ws, LOOKUP_FOUND, HEADERS);
+  XLSX.utils.book_append_sheet(wb, ws, '계약조회결과');
+
+  downloadWB(wb, `캡스_계약조회_${ts()}.xlsx`);
+}
+
+/* ═══════════════════════════════════════════
+   5. 계약 현황 대시보드 엑셀 (보고서 형태)
+      계약번호별 현황을 한 눈에 볼 수 있는
+      포맷팅된 엑셀 대시보드 생성
+   ═══════════════════════════════════════════ */
+function downloadContractDashboard() {
+  if (!LOOKUP_FOUND.length) return showToast('⚠️ 조회 결과가 없습니다.');
+
+  const wb = XLSX.utils.book_new();
+
+  /* ─── 셀 스타일 헬퍼 (xlsx-js에서 지원하는 범위) ─── */
+  // SheetJS community 버전은 스타일 미지원이므로
+  // 레이아웃과 병합, 컬럼폭으로 보고서 형태를 만듦
+
+  LOOKUP_FOUND.forEach((r, idx) => {
+    const contractNo = String(r[MAPPED.contractNo] || '계약');
+    const storeName = String(r[MAPPED.storeName] || '-');
+    const sheetName = (LOOKUP_FOUND.length === 1)
+      ? '계약현황대시보드'
+      : `${storeName}`.substring(0, 25) + (idx > 0 ? `(${idx+1})` : '');
+
+    /* ─── 대시보드 레이아웃 구성 (AOA) ─── */
+    const v = (key) => {
+      const col = MAPPED[key];
+      let val = col ? (r[col] ?? '') : '';
+      if (val instanceof Date) val = fmtDate(val);
+      return val === '' ? '-' : val;
+    };
+
+    const now = new Date();
+    const aoa = [
+      /* Row 0  */ ['', '', 'ADT CAPS 스마트오더 계약 현황 대시보드', '', '', '', '출력일시:', now.toLocaleString('ko-KR')],
+      /* Row 1  */ [''],
+      /* Row 2  */ ['', '', '■ 기본 정보', '', '', '', '', ''],
+      /* Row 3  */ ['', '계약번호', v('contractNo'), '', '경비상호', v('storeName'), '', ''],
+      /* Row 4  */ ['', '대표자', v('ceo'), '', '현상태', v('curStatus'), '', ''],
+      /* Row 5  */ [''],
+      /* Row 6  */ ['', '', '■ 진행 상태', '', '', '', '', ''],
+      /* Row 7  */ ['', '계약접수조건', v('condition'), '', '승인상태', v('approval'), '', ''],
+      /* Row 8  */ ['', '진행단계', v('stage'), '', '가맹승인일', v('approvalDate'), '', ''],
+      /* Row 9  */ ['', '진행확인의견', v('opinion'), '', '', '', '', ''],
+      /* Row 10 */ [''],
+      /* Row 11 */ ['', '', '■ 서비스 / 장비', '', '', '', '', ''],
+      /* Row 12 */ ['', '제공서비스', v('service'), '', '서비스구분', v('serviceType'), '', ''],
+      /* Row 13 */ ['', '수량', v('quantity'), '', 'POS', v('pos'), '', ''],
+      /* Row 14 */ ['', 'TID', v('tid'), '', '접속정보', v('accessInfo'), '', ''],
+      /* Row 15 */ [''],
+      /* Row 16 */ ['', '', '■ 계약 일자', '', '', '', '', ''],
+      /* Row 17 */ ['', '계약서작성일', v('contractDate'), '', '경비개시일', v('startDate'), '', ''],
+      /* Row 18 */ ['', '계약적용일', v('applyDate'), '', '중지일자', v('endDate'), '', ''],
+      /* Row 19 */ ['', '재경비일자', v('restartDate'), '', '해약일자', v('cancelDate'), '', ''],
+      /* Row 20 */ [''],
+      /* Row 21 */ ['', '', '■ 담당 부서 / 인원', '', '', '', '', ''],
+      /* Row 22 */ ['', '계약부서', v('contDept'), '', '계약담당', v('contManager'), '', ''],
+      /* Row 23 */ ['', '관리부서', v('mgmtDept'), '', '관리담당', v('mgmtManager'), '', ''],
+      /* Row 24 */ ['', '지역전략부서', v('stratDept'), '', '', '', '', ''],
+      /* Row 25 */ ['', '지역전략계약담당', v('stratContMgr'), '', '지역전략관리담당', v('stratMgmtMgr'), '', ''],
+      /* Row 26 */ [''],
+      /* Row 27 */ ['', '', '■ 현재 진행 요약', '', '', '', '', ''],
+    ];
+
+    // 진행단계 상태 표시
+    const stageVal = v('stage');
+    const stages = ['메뉴요청', '설치준비완료', '설계검수 완료', '대기중'];
+    const stageRow = ['', ''];
+    stages.forEach(s => {
+      stageRow.push(s);
+      stageRow.push(s === stageVal ? '◉ 현재' : '○');
+    });
+    aoa.push(stageRow);
+
+    // 현상태 표시
+    aoa.push(['']);
+    const statusVal = v('curStatus');
+    aoa.push(['', '', '현상태 →', statusVal,
+      '', statusVal === '경비' ? '✅ 운영중' :
+          statusVal === '예정' ? '🔵 설치예정' :
+          statusVal === '해약' ? '🔴 해약' : '', '', '']);
+
+    const ws = aoa_to_sheet(aoa);
+
+    /* 병합: 타이틀 */
+    ws['!merges'] = [
+      { s:{r:0,c:2}, e:{r:0,c:5} },  // 타이틀
+      { s:{r:2,c:2}, e:{r:2,c:5} },  // 기본정보 헤더
+      { s:{r:6,c:2}, e:{r:6,c:5} },  // 진행상태 헤더
+      { s:{r:9,c:2}, e:{r:9,c:5} },  // 진행확인의견 값 (넓게)
+      { s:{r:11,c:2}, e:{r:11,c:5} }, // 서비스 헤더
+      { s:{r:16,c:2}, e:{r:16,c:5} }, // 일자 헤더
+      { s:{r:21,c:2}, e:{r:21,c:5} }, // 부서 헤더
+      { s:{r:27,c:2}, e:{r:27,c:5} }, // 진행요약 헤더
+    ];
+
+    /* 컬럼 너비 */
+    ws['!cols'] = [
+      { wch: 2 },   // A - 여백
+      { wch: 18 },  // B - 라벨
+      { wch: 22 },  // C - 값
+      { wch: 4 },   // D - 간격
+      { wch: 18 },  // E - 라벨
+      { wch: 22 },  // F - 값
+      { wch: 4 },   // G - 간격
+      { wch: 18 },  // H
+    ];
+
+    /* 행 높이 */
+    ws['!rows'] = [
+      { hpt: 32 }, // 타이틀
+    ];
+
+    XLSX.utils.book_append_sheet(wb, ws, sheetName.substring(0, 31));
+  });
+
+  /* 여러 건 조회 시 "목록" 시트 추가 */
+  if (LOOKUP_FOUND.length > 1) {
+    const listHeaders = ['#', '계약번호', '경비상호', '현상태', '진행단계', '제공서비스', '관리부서', '계약담당'];
+    const listRows = LOOKUP_FOUND.map((r, i) => [
+      i + 1,
+      String(r[MAPPED.contractNo] || ''),
+      String(r[MAPPED.storeName] || ''),
+      String(r[MAPPED.curStatus] || ''),
+      String(r[MAPPED.stage] || ''),
+      String(r[MAPPED.service] || ''),
+      String(r[MAPPED.mgmtDept] || ''),
+      String(r[MAPPED.contManager] || ''),
+    ]);
+    const listAoa = [listHeaders, ...listRows];
+    const wsList = aoa_to_sheet(listAoa);
+    wsList['!cols'] = [
+      { wch: 4 }, { wch: 14 }, { wch: 24 }, { wch: 8 },
+      { wch: 14 }, { wch: 24 }, { wch: 14 }, { wch: 10 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsList, '조회목록');
+  }
+
+  const fname = LOOKUP_FOUND.length === 1
+    ? `캡스_계약현황_${String(LOOKUP_FOUND[0][MAPPED.contractNo]||'')}_${ts()}.xlsx`
+    : `캡스_계약현황_${LOOKUP_FOUND.length}건_${ts()}.xlsx`;
+
+  downloadWB(wb, fname);
+}
+
+/* ═══════════════════════════════════════════
+   6. 대시보드 HTML 파일 자체 다운로드
+   ═══════════════════════════════════════════ */
+function downloadDashboardHTML() {
+  const html = document.documentElement.outerHTML;
+  const fullHtml = '<!DOCTYPE html>\n' + html;
+  const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `캡스_스마트오더_대시보드_${ts()}.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast('✅ 대시보드 HTML 파일 저장 완료');
+}
+
+/* ═══════════════════════════════════════════
+   헬퍼: 요약 시트 추가
+   ═══════════════════════════════════════════ */
+function appendSummarySheet(wb, dataObj, colName, sheetName, total) {
+  const entries = Object.entries(dataObj).sort((a,b) => b[1]-a[1]);
+  const aoa = [
+    [colName, '건수', '비율(%)'],
+    ...entries.map(([k, v]) => [k, v, total ? +(v/total*100).toFixed(1) : 0]),
+    ['합계', total, 100]
+  ];
+  const ws = aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 24 }, { wch: 10 }, { wch: 10 }];
+  XLSX.utils.book_append_sheet(wb, ws, sheetName.substring(0, 31)); // 시트명 31자 제한
+}
+
+/* ═══════════════════════════════════════════
+   헬퍼: 크로스탭 시트 추가
+   ═══════════════════════════════════════════ */
+function appendCrossSheet(wb, agg) {
+  const stages = [...new Set(FILTERED.map(r => String(r[MAPPED.stage]||'미분류')))].sort();
+  const depts = Object.keys(agg.cross).sort();
+
+  const header = ['관리부서', ...stages, '합계'];
+  const rows = depts.map(d => {
+    const row = [d];
+    let sum = 0;
+    stages.forEach(s => {
+      const v = agg.cross[d][s] || 0;
+      row.push(v);
+      sum += v;
+    });
+    row.push(sum);
+    return row;
+  });
+
+  // 합계 행
+  const totalRow = ['합계'];
+  let grandTotal = 0;
+  stages.forEach(s => {
+    const colSum = depts.reduce((acc, d) => acc + (agg.cross[d][s] || 0), 0);
+    totalRow.push(colSum);
+    grandTotal += colSum;
+  });
+  totalRow.push(grandTotal);
+
+  const aoa = [header, ...rows, totalRow];
+  const ws = aoa_to_sheet(aoa);
+  ws['!cols'] = header.map(h => ({ wch: Math.max(h.length * 2, 10) }));
+  XLSX.utils.book_append_sheet(wb, ws, '부서×진행단계');
+}
+
+/* ═══════════════════════════════════════════
+   헬퍼: KPI 요약 시트 추가
+   ═══════════════════════════════════════════ */
+function appendKpiSheet(wb, agg) {
+  const aoa = [
+    ['KPI 항목', '값'],
+    ['총 건수 (필터 적용)', agg.total],
+    ['경비(운영중)', agg.statusCount['경비'] || 0],
+    ['예정', agg.statusCount['예정'] || 0],
+    ['해약', agg.statusCount['해약'] || 0],
+    ['메뉴요청', agg.byStage['메뉴요청'] || 0],
+    ['설치준비완료', agg.byStage['설치준비완료'] || 0],
+    ['설계검수 완료', agg.byStage['설계검수 완료'] || 0],
+    ['대기중', agg.byStage['대기중'] || 0],
+    ['총 수량', agg.totalQty],
+    ['', ''],
+    ['필터 기간', `${document.getElementById('dateFrom').value || '-'} ~ ${document.getElementById('dateTo').value || '-'}`],
+    ['다운로드 일시', new Date().toLocaleString('ko-KR')],
+  ];
+  const ws = aoa_to_sheet(aoa);
+  ws['!cols'] = [{ wch: 24 }, { wch: 20 }];
+  XLSX.utils.book_append_sheet(wb, ws, 'KPI요약');
+}
+</script>
+</body>
+</html>
