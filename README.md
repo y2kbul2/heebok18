@@ -1,4 +1,5 @@
 # 캡스 스마트오더 현황 대시보드
+> GitHub: https://github.com/y2kbul2/heebok18
 
 ## 빠른 시작 (WSL)
 

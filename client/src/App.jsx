@@ -20,10 +20,11 @@ export default function App() {
     toastTimerRef.current = setTimeout(() => setToast(''), 2500);
   }, []);
 
-  const handleUpload = useCallback(async (file) => {
+  // fileA: 계약번호 설계검수, fileB: 공사일정
+  const handleUpload = useCallback(async (fileA, fileB) => {
     setLoading(true);
     try {
-      const result = await uploadFile(file);
+      const result = await uploadFile(fileA);
       // 필터 초기값: 모든 값 선택
       const initFilter = {};
       FILTER_DEFS.forEach(({ key }) => {
@@ -33,7 +34,8 @@ export default function App() {
       setFilterState(initFilter);
       setDateFrom(result.dateRange.min || '');
       setDateTo(result.dateRange.max || '');
-      setDashData(result);
+      // fileB(공사일정)는 추후 활용을 위해 result에 파일명만 보관
+      setDashData({ ...result, scheduleFileName: fileB.name });
     } catch (err) {
       showToast('⚠️ ' + err.message);
     } finally {
